@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Хичээлийн хуваарь — ЕБС ахлах анги</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Сонгон суралцах хичээлийн хуваарь</h1>
+  <div id="whoami"></div>
+</header>
+
+<!-- Нэвтрэх дэлгэц: POST /api/auth/login -->
+<section id="login-view" class="card narrow">
+  <h2>Нэвтрэх</h2>
+  <form id="login-form">
+    <label>Нэвтрэх нэр <input name="username" required autocomplete="username"></label>
+    <label>Нууц үг <input name="password" type="password" required autocomplete="current-password"></label>
+    <button type="submit">Нэвтрэх</button>
+    <p class="msg" id="login-msg"></p>
+  </form>
+</section>
+
+<main id="app-view" hidden>
+  <!-- Хуваарьт хичээл нэмэх форм (менежер): POST /api/schedules -->
+  <section id="create-card" class="card" hidden>
+    <h2>Хуваарьт хичээл нэмэх</h2>
+    <form id="schedule-form" class="grid-form">
+      <label>Хичээл <select name="subject_id" required></select></label>
+      <label>Багш <select name="teacher_id" required></select></label>
+      <label>Танхим <select name="room_id" required></select></label>
+      <label>Гараг <select name="day_of_week" required></select></label>
+      <label>Цаг <select name="time_slot" required></select></label>
+      <button type="submit">Хадгалах</button>
+    </form>
+    <p class="msg" id="form-msg"></p>
+  </section>
+
+  <!-- 7 хоногийн хуваарь: GET /api/schedules -->
+  <section class="card">
+    <div class="row">
+      <h2 id="grid-title">7 хоногийн хуваарь</h2>
+      <span class="legend"><i class="draft"></i>Ноорог <i class="published"></i>Нийтлэгдсэн</span>
+    </div>
+    <table id="grid"></table>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
