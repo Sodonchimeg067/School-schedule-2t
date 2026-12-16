@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from src import config
 from src.database import Base, SessionLocal, engine, get_db  # noqa: F401  (tests-д ашиглана)
-from src.routers import auth, catalog, schedules, students, teachers
+from src.routers import admin, auth, catalog, schedules, students, teachers
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -49,6 +49,6 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, catalog.rooms_router, catalog.subjects_router, teachers.router,
+for r in (auth.router, admin.users_router, admin.system_router, catalog.rooms_router, catalog.subjects_router, teachers.router,
           schedules.router, students.selections_router, students.notifications_router):
     app.include_router(r)

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from src.database import get_db
 from src.models import User
-from src.schemas import Day, ScheduleCreate, ScheduleOut, ScheduleStatus, ScheduleUpdate
+from src.schemas import Day, ScheduleCheckOut, ScheduleCreate, ScheduleOut, ScheduleStatus, ScheduleUpdate
 from src.security import get_current_user, require_roles
 from src.services import schedule_service as svc
 
@@ -27,7 +27,7 @@ def list_schedules(day: Optional[Day] = None, teacher_id: Optional[int] = None, 
 @router.get("/{schedule_id}", response_model=ScheduleOut, summary="Нэг хуваарийн дэлгэрэнгүй")
 def get_schedule(schedule_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     s = svc.get_or_404(db, schedule_id)
-    if user.role == "student" and s.status != "published":
+    if not svc.can_view(user, s):
         raise HTTPException(status_code=404, detail="Хуваарь олдсонгүй.")
     return svc.to_out(s)
 
@@ -36,6 +36,17 @@ def get_schedule(schedule_id: int, db: Session = Depends(get_db), user: User = D
              summary="US-04/05/09: Хуваарьт хичээл нэмэх (давхцал, ачаалал шалгана)")
 def create_schedule(data: ScheduleCreate, db: Session = Depends(get_db), user: User = Depends(editor)):
     return svc.to_out(svc.create_schedule(db, data, user))
+
+
+@router.post("/check", response_model=ScheduleCheckOut,
+             summary="US-05: Хадгалахгүйгээр давхцал, ачаалал урьдчилан шалгах")
+def check_schedule(data: ScheduleCreate, exclude_id: Optional[int] = None, db: Session = Depends(get_db),
+                   _=Depends(editor)):
+    try:
+        svc.validate(db, data.model_dump(mode="json"), current=svc.get_or_404(db, exclude_id) if exclude_id else None)
+    except HTTPException as e:
+        return {"ok": False, "status": e.status_code, "detail": e.detail}
+    return {"ok": True}
 
 
 @router.patch("/{schedule_id}", response_model=ScheduleOut,

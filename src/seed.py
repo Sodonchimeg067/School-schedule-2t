@@ -9,9 +9,10 @@ USERS = [
     ("t_bat", "Б. Бат (Физик)", "teacher"),
     ("t_saraa", "Г. Сараа (Хими)", "teacher"),
     ("t_temuujin", "Э. Тэмүүжин (Мэдээлэл зүй)", "teacher"),
-    ("s_anu", "Ану (11А)", "student"),
-    ("s_tulga", "Тулга (11Б)", "student"),
+    ("s_anu", "Ану", "student"),
+    ("s_tulga", "Тулга", "student"),
 ]
+STUDENT_CLASSES = {"s_anu": "11А", "s_tulga": "11Б"}
 ROOMS = [("201", 30, None), ("305", 32, None), ("Хими-лаб", 24, "Химийн лаборатори"),
          ("Комп-1", 25, "Компьютерийн анги")]
 SUBJECTS = [("Физик (гүнзгийрүүлсэн)", 30), ("Хими (гүнзгийрүүлсэн)", 24),
@@ -23,7 +24,8 @@ def run():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     for username, name, role in USERS:
-        db.add(User(username=username, full_name=name, role=role, hashed_password=hash_password("pass1234")))
+        db.add(User(username=username, full_name=name, role=role, class_name=STUDENT_CLASSES.get(username),
+                    hashed_password=hash_password("pass1234")))
     for name, cap, req in ROOMS:
         db.add(Room(name=name, capacity=cap, special_requirement=req))
     for name, mx in SUBJECTS:

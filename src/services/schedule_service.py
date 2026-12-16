@@ -14,7 +14,7 @@ def _active(db: Session):
 def to_out(s: Schedule) -> dict:
     return {
         "id": s.id, "teacher_id": s.teacher_id, "subject_id": s.subject_id, "room_id": s.room_id,
-        "day_of_week": s.day_of_week, "time_slot": s.time_slot, "status": s.status,
+        "day_of_week": s.day_of_week, "time_slot": s.time_slot, "class_name": s.class_name, "status": s.status,
         "teacher_name": (s.teacher.full_name or s.teacher.username) if s.teacher else None,
         "subject_name": s.subject.name if s.subject else None,
         "room_name": s.room.name if s.room else None,
@@ -29,6 +29,12 @@ def get_or_404(db: Session, schedule_id: int) -> Schedule:
     return s
 
 
+def can_view(viewer: User, s: Schedule) -> bool:
+    if viewer.role == "student":
+        return s.status == "published" and s.class_name in (None, viewer.class_name)
+    return viewer.role != "teacher" or s.teacher_id == viewer.id
+
+
 def list_schedules(db: Session, viewer: User | None, *, day=None, teacher_id=None,
                    room_id=None, status_filter=None, include_cancelled=False):
     q = db.query(Schedule).options(joinedload(Schedule.teacher), joinedload(Schedule.subject),
@@ -36,7 +42,12 @@ def list_schedules(db: Session, viewer: User | None, *, day=None, teacher_id=Non
     # US-16: сурагч болон нэвтрээгүй хэрэглэгч зөвхөн нийтлэгдсэн хуваарийг харна
     if viewer is None or viewer.role == "student":
         q = q.filter(Schedule.status == "published")
-    elif viewer.role == "teacher" and teacher_id is None:
+        # Сурагч өөрийн анги болон бүх ангид зориулсан хуваарийг харна
+        own = Schedule.class_name.is_(None)
+        if viewer is not None and viewer.class_name:
+            own = own | (Schedule.class_name == viewer.class_name)
+        q = q.filter(own)
+    elif viewer.role == "teacher":
         q = q.filter(Schedule.teacher_id == viewer.id)  # US-02: багш өөрийн хуваарь
     if status_filter:
         q = q.filter(Schedule.status == status_filter)
@@ -106,14 +117,21 @@ def _notify(db: Session, user_id: int, message: str):
     db.add(Notification(user_id=user_id, message=message))
 
 
+def validate(db: Session, v: dict, current: Schedule | None = None):
+    """Бүх бизнес дүрэм. current — засаж буй хуваарь (шинээр нэмэхэд None)."""
+    exclude_id = current.id if current else None
+    _validate_refs(db, v["teacher_id"], v["subject_id"], v["room_id"])
+    check_conflicts(db, v["teacher_id"], v["room_id"], v["day_of_week"], v["time_slot"], exclude_id=exclude_id)
+    check_availability(db, v["teacher_id"], v["day_of_week"], v["time_slot"])
+    if current is None or v["teacher_id"] != current.teacher_id:
+        check_workload(db, v["teacher_id"], exclude_id=exclude_id)
+
+
 def create_schedule(db: Session, data: ScheduleCreate, actor: User) -> Schedule:
     day = data.day_of_week.value
-    _validate_refs(db, data.teacher_id, data.subject_id, data.room_id)
-    check_conflicts(db, data.teacher_id, data.room_id, day, data.time_slot)
-    check_availability(db, data.teacher_id, day, data.time_slot)
-    check_workload(db, data.teacher_id)
+    validate(db, data.model_dump(mode="json"))
     s = Schedule(teacher_id=data.teacher_id, subject_id=data.subject_id, room_id=data.room_id,
-                 day_of_week=day, time_slot=data.time_slot, status="draft", created_by=actor.id)
+                 day_of_week=day, time_slot=data.time_slot, class_name=data.class_name, status="draft", created_by=actor.id)
     db.add(s)
     db.commit()
     db.refresh(s)
@@ -125,17 +143,15 @@ def update_schedule(db: Session, schedule_id: int, data: ScheduleUpdate, actor: 
     if s.status == "cancelled":
         raise HTTPException(status_code=409, detail="Цуцлагдсан хуваарийг засах боломжгүй.")
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    if "class_name" in data.model_fields_set:
+        changes["class_name"] = data.class_name  # None = бүх анги
     if not changes:
         raise HTTPException(status_code=400, detail="Шинэчлэх талбар өгөөгүй байна.")
     if "day_of_week" in changes:
         changes["day_of_week"] = changes["day_of_week"].value
     new = {k: changes.get(k, getattr(s, k))
-           for k in ("teacher_id", "subject_id", "room_id", "day_of_week", "time_slot")}
-    _validate_refs(db, new["teacher_id"], new["subject_id"], new["room_id"])
-    check_conflicts(db, new["teacher_id"], new["room_id"], new["day_of_week"], new["time_slot"], exclude_id=s.id)
-    check_availability(db, new["teacher_id"], new["day_of_week"], new["time_slot"])
-    if new["teacher_id"] != s.teacher_id:
-        check_workload(db, new["teacher_id"], exclude_id=s.id)
+           for k in ("teacher_id", "subject_id", "room_id", "day_of_week", "time_slot", "class_name")}
+    validate(db, new, current=s)
 
     old_teacher, old_when = s.teacher_id, f"{s.day_of_week} гарагийн {s.time_slot}-р цаг"
     for k, v in new.items():

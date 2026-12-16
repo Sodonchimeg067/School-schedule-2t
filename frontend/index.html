@@ -12,40 +12,138 @@
   <div id="whoami"></div>
 </header>
 
-<!-- Нэвтрэх дэлгэц: POST /api/auth/login -->
+<!-- Нэвтрэх: POST /api/auth/login. Хэрэглэгчийг зөвхөн admin бүртгэнэ -->
 <section id="login-view" class="card narrow">
-  <h2>Нэвтрэх</h2>
   <form id="login-form">
+    <h2>Нэвтрэх</h2>
     <label>Нэвтрэх нэр <input name="username" required autocomplete="username"></label>
     <label>Нууц үг <input name="password" type="password" required autocomplete="current-password"></label>
     <button type="submit">Нэвтрэх</button>
-    <p class="msg" id="login-msg"></p>
   </form>
+  <p class="msg" id="login-msg" role="status"></p>
 </section>
 
 <main id="app-view" hidden>
-  <!-- Хуваарьт хичээл нэмэх форм (менежер): POST /api/schedules -->
-  <section id="create-card" class="card" hidden>
-    <h2>Хуваарьт хичээл нэмэх</h2>
-    <form id="schedule-form" class="grid-form">
-      <label>Хичээл <select name="subject_id" required></select></label>
-      <label>Багш <select name="teacher_id" required></select></label>
-      <label>Танхим <select name="room_id" required></select></label>
-      <label>Гараг <select name="day_of_week" required></select></label>
-      <label>Цаг <select name="time_slot" required></select></label>
-      <button type="submit">Хадгалах</button>
-    </form>
-    <p class="msg" id="form-msg"></p>
-  </section>
+  <nav id="tabs" aria-label="Үндсэн цэс"></nav>
+  <p class="msg" id="app-msg" role="status"></p>
 
-  <!-- 7 хоногийн хуваарь: GET /api/schedules -->
-  <section class="card">
-    <div class="row">
-      <h2 id="grid-title">7 хоногийн хуваарь</h2>
-      <span class="legend"><i class="draft"></i>Ноорог <i class="published"></i>Нийтлэгдсэн</span>
-    </div>
-    <table id="grid"></table>
-  </section>
+  <!-- Хуваарь: бүх эрх. Форм, үйлдлийн товч зөвхөн admin, manager -->
+  <div data-view="schedule" hidden>
+    <section id="create-card" class="card" hidden>
+      <h2 id="form-title">Хуваарьт хичээл нэмэх</h2>
+      <form id="schedule-form" class="grid-form">
+        <label>Хичээл <select name="subject_id" required></select></label>
+        <label>Багш <select name="teacher_id" required></select></label>
+        <label>Анги <select name="class_name"></select></label>
+        <label>Танхим <select name="room_id" required></select></label>
+        <label>Гараг <select name="day_of_week" required></select></label>
+        <label>Цаг <select name="time_slot" required></select></label>
+        <button type="submit">Хадгалах</button>
+        <button type="button" id="edit-cancel" class="secondary" hidden>Болих</button>
+      </form>
+      <p class="msg" id="check-msg" role="status"></p>
+    </section>
+    <section class="card">
+      <div class="row">
+        <h2 id="grid-title">7 хоногийн хуваарь</h2>
+        <label class="check" id="class-filter-label" hidden>Анги <select id="class-filter"></select></label>
+        <label class="check" id="cancelled-toggle" hidden><input type="checkbox" id="show-cancelled"> Цуцлагдсаныг харуулах</label>
+        <label class="check" id="mine-toggle" hidden><input type="checkbox" id="only-mine"> Зөвхөн миний сонгосон хичээл</label>
+        <span class="legend" id="legend"></span>
+      </div>
+      <div class="scroll"><table id="grid" class="week"></table></div>
+      <p class="empty" id="grid-empty" hidden></p>
+    </section>
+  </div>
+
+  <!-- Хичээл сонголт: student -->
+  <div data-view="electives" hidden>
+    <section class="card">
+      <h2>Сонгон хичээл, багш</h2>
+      <p class="hint">Хичээл бүрээс багшаа сонгоод «Сонгох» дарна. Танай ангид нийтлэгдсэн хуваарьтай багш нар харагдана.</p>
+      <div class="scroll"><table id="electives" class="list"></table></div>
+    </section>
+  </div>
+
+  <!-- Боломжит цаг: teacher -->
+  <div data-view="availability" hidden>
+    <section class="card">
+      <h2>Миний боломжит цаг</h2>
+      <p class="hint">Хичээл заах боломжтой цаг дээрээ дарж тэмдэглэнэ. Дахин дарвал хасагдана. Нэг ч цаг тэмдэглээгүй бол бүх цагт боломжтой гэж үзнэ.</p>
+      <div class="scroll"><table id="availability" class="week"></table></div>
+    </section>
+  </div>
+
+  <!-- Мэдэгдэл: teacher -->
+  <div data-view="notifications" hidden>
+    <section class="card">
+      <h2>Хуваарийн өөрчлөлтийн мэдэгдэл</h2>
+      <ul id="notifications"></ul>
+    </section>
+  </div>
+
+  <!-- Багшийн ачаалал, танхимын багтаамж: manager, admin -->
+  <div data-view="workload" hidden>
+    <section class="card">
+      <h2>Багшийн ачаалал, боломжит цаг</h2>
+      <div class="scroll"><table id="workload" class="list"></table></div>
+    </section>
+    <section class="card" id="capacity-card">
+      <h2>Танхимын багтаамж</h2>
+      <div class="scroll"><table id="capacity" class="list"></table></div>
+    </section>
+  </div>
+
+  <!-- Хэрэглэгчид: admin -->
+  <div data-view="users" hidden>
+    <section class="card">
+      <h2>Хэрэглэгч бүртгэх</h2>
+      <form id="user-form" class="grid-form">
+        <label>Овог, нэр <input name="full_name" maxlength="100" required></label>
+        <label>Нэвтрэх нэр <input name="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9_.\-]+" autocomplete="off"></label>
+        <label>Нууц үг <input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
+        <label>Эрх <select name="role"></select></label>
+        <label>Анги <select name="class_name"></select></label>
+        <button type="submit">Бүртгэх</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Хэрэглэгчид</h2>
+      <div class="scroll"><table id="users" class="list"></table></div>
+    </section>
+  </div>
+
+  <!-- Хичээл, танхим: admin -->
+  <div data-view="catalog" hidden>
+    <section class="card">
+      <h2>Хичээл</h2>
+      <form id="subject-form" class="grid-form">
+        <label>Нэр <input name="name" required maxlength="100"></label>
+        <label>Суудлын хязгаар <input name="max_students" type="number" min="1" max="500" required></label>
+        <button type="submit">Нэмэх</button>
+      </form>
+      <div class="scroll"><table id="subjects" class="list"></table></div>
+    </section>
+    <section class="card">
+      <h2>Танхим</h2>
+      <form id="room-form" class="grid-form">
+        <label>Нэр <input name="name" required maxlength="50"></label>
+        <label>Багтаамж <input name="capacity" type="number" min="1" max="500" required></label>
+        <label>Тусгай зориулалт <input name="special_requirement" maxlength="100"></label>
+        <button type="submit">Нэмэх</button>
+      </form>
+      <div class="scroll"><table id="rooms" class="list"></table></div>
+    </section>
+  </div>
+
+  <!-- Систем: admin -->
+  <div data-view="system" hidden>
+    <section class="card">
+      <h2>Системийн төлөв, тохиргоо</h2>
+      <div class="scroll"><table id="system" class="list"></table></div>
+      <p class="hint">Тохиргоог серверийн орчны хувьсагчаар өөрчилж, серверийг дахин асаана.</p>
+    </section>
+  </div>
 </main>
 <script src="app.js"></script>
 </body>

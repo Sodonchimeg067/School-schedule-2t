@@ -36,6 +36,7 @@ def verify_password(password: str, stored: str) -> bool:
 def create_access_token(user: User) -> str:
     payload = {
         "sub": str(user.id),
+        "username": user.username,
         "role": user.role,
         "exp": datetime.now(timezone.utc) + timedelta(minutes=config.JWT_EXPIRE_MINUTES),
     }
@@ -58,16 +59,10 @@ def get_current_user(creds: HTTPAuthorizationCredentials | None = Depends(_beare
     except jwt.PyJWTError:
         raise _unauthorized("Token буруу байна.")
     user = db.get(User, int(payload["sub"]))
-    if user is None:
-        raise _unauthorized("Хэрэглэгч олдсонгүй.")
+    # SQLite устгасан хэрэглэгчийн id-г дахин олгодог тул хуучин token шинэ хүнд таарахаас хамгаална
+    if user is None or user.username != payload.get("username"):
+        raise _unauthorized("Хэрэглэгч олдсонгүй. Дахин нэвтэрнэ үү.")
     return user
-
-
-def get_optional_user(creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-                      db: Session = Depends(get_db)) -> User | None:
-    if creds is None:
-        return None
-    return get_current_user(creds, db)
 
 
 def require_roles(*roles: str):

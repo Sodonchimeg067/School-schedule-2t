@@ -28,6 +28,7 @@ CREATE TABLE users (
 	full_name VARCHAR(100), 
 	hashed_password VARCHAR(200) NOT NULL, 
 	role VARCHAR(20) NOT NULL, 
+	class_name VARCHAR(10), 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
 	CONSTRAINT ck_users_role CHECK (role IN ('admin','manager','teacher','student'))
@@ -55,6 +56,7 @@ CREATE TABLE schedules (
 	room_id INTEGER NOT NULL, 
 	day_of_week VARCHAR(10) NOT NULL, 
 	time_slot INTEGER NOT NULL, 
+	class_name VARCHAR(10), 
 	status VARCHAR(20) DEFAULT 'draft' NOT NULL, 
 	created_by INTEGER, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
@@ -77,11 +79,13 @@ CREATE TABLE student_selections (
 	id SERIAL NOT NULL, 
 	student_id INTEGER NOT NULL, 
 	subject_id INTEGER NOT NULL, 
+	teacher_id INTEGER, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
 	CONSTRAINT uq_selection UNIQUE (student_id, subject_id), 
 	FOREIGN KEY(student_id) REFERENCES users (id) ON DELETE CASCADE, 
-	FOREIGN KEY(subject_id) REFERENCES subjects (id) ON DELETE CASCADE
+	FOREIGN KEY(subject_id) REFERENCES subjects (id) ON DELETE CASCADE, 
+	FOREIGN KEY(teacher_id) REFERENCES users (id) ON DELETE SET NULL
 );
 
 CREATE INDEX ix_student_selections_id ON student_selections (id);

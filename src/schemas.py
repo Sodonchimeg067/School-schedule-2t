@@ -1,9 +1,11 @@
 """Pydantic схемүүд: оролтын шалгалт (validation) болон гаралтын формат."""
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+from src import config
 
 
 class Role(str, Enum):
@@ -27,6 +29,15 @@ class ScheduleStatus(str, Enum):
     cancelled = "cancelled"
 
 
+def _known_class(v: Optional[str]) -> Optional[str]:
+    if not v:
+        return None
+    if v not in config.CLASSES:
+        raise ValueError(f"Анги буруу байна. Боломжит утга: {', '.join(config.CLASSES)}")
+    return v
+
+
+ClassName = Annotated[Optional[str], AfterValidator(_known_class)]
 Slot = Field(ge=1, le=8, description="Цагийн дугаар (1–8-р цаг)")
 
 
@@ -43,6 +54,14 @@ class UserCreate(_Strict):
     password: str = Field(min_length=6, max_length=128)
     full_name: Optional[str] = Field(default=None, max_length=100)
     role: Role = Role.student
+    class_name: ClassName = None
+
+
+class UserUpdate(_Strict):
+    full_name: Optional[str] = Field(default=None, max_length=100)
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+    role: Optional[Role] = None
+    class_name: ClassName = None
 
 
 class LoginRequest(_Strict):
@@ -56,6 +75,7 @@ class UserOut(BaseModel):
     username: str
     full_name: Optional[str]
     role: Role
+    class_name: Optional[str]
 
 
 class TokenOut(BaseModel):
@@ -116,6 +136,14 @@ class AvailabilityOut(BaseModel):
     time_slot: int
 
 
+class WorkloadOut(BaseModel):
+    teacher_id: int
+    teacher_name: str
+    lessons: int
+    max_lessons: int
+    availability: list[AvailabilityOut]
+
+
 # ---------- Schedule ----------
 class ScheduleCreate(_Strict):
     teacher_id: int = Field(gt=0)
@@ -123,6 +151,7 @@ class ScheduleCreate(_Strict):
     room_id: int = Field(gt=0)
     day_of_week: Day
     time_slot: int = Slot
+    class_name: ClassName = None  # хоосон = бүх анги
 
 
 class ScheduleUpdate(_Strict):
@@ -131,6 +160,7 @@ class ScheduleUpdate(_Strict):
     room_id: Optional[int] = Field(default=None, gt=0)
     day_of_week: Optional[Day] = None
     time_slot: Optional[int] = Field(default=None, ge=1, le=8)
+    class_name: ClassName = None
 
 
 class ScheduleOut(BaseModel):
@@ -141,6 +171,7 @@ class ScheduleOut(BaseModel):
     room_id: int
     day_of_week: str
     time_slot: int
+    class_name: Optional[str]
     status: ScheduleStatus
     teacher_name: Optional[str] = None
     subject_name: Optional[str] = None
@@ -149,9 +180,20 @@ class ScheduleOut(BaseModel):
     updated_at: datetime
 
 
+class ScheduleCheckOut(BaseModel):
+    ok: bool
+    status: Optional[int] = None
+    detail: Optional[str] = None
+
+
 # ---------- Student selection / Notification ----------
 class SelectionCreate(_Strict):
     subject_id: int = Field(gt=0)
+    teacher_id: int = Field(gt=0)
+
+
+class SelectionUpdate(_Strict):
+    teacher_id: int = Field(gt=0)
 
 
 class SelectionOut(BaseModel):
@@ -159,6 +201,24 @@ class SelectionOut(BaseModel):
     id: int
     student_id: int
     subject_id: int
+    teacher_id: Optional[int]
+
+
+class ElectiveTeacherOut(BaseModel):
+    teacher_id: int
+    teacher_name: str
+    times: list[str]
+    taken: int
+
+
+class ElectiveOut(BaseModel):
+    subject_id: int
+    name: str
+    max_students: int  # нэг багшийн бүлгийн суудал
+    selected: bool
+    teacher_id: Optional[int]  # миний сонгосон багш
+    teacher_name: Optional[str]
+    teachers: list[ElectiveTeacherOut]
 
 
 class NotificationOut(BaseModel):
@@ -168,3 +228,14 @@ class NotificationOut(BaseModel):
     message: str
     is_read: bool
     created_at: datetime
+
+
+# ---------- System ----------
+class SystemOut(BaseModel):
+    database: str
+    users: int
+    rooms: int
+    subjects: int
+    schedules: dict[str, int]
+    max_teacher_weekly_lessons: int
+    jwt_expire_minutes: int

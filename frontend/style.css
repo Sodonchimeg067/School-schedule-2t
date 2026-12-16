@@ -28,3 +28,56 @@ td.slot { width: 56px; text-align: center; font-weight: 600; background: #f7fafc
 .lesson.published, .legend .published { background: #c6f6d5; border: 1px solid #38a169; }
 .lesson.new { outline: 2px solid #2b6cb0; }
 .lesson b { display: block; }
+
+/* ---------- Эрх тус бүрийн дэлгэц ---------- */
+[hidden] { display: none !important; }
+#tabs { display: flex; gap: 4px; padding: 0 28px; background: #fff; border-bottom: 1px solid #e2e8f0; overflow-x: auto; }
+#tabs button { background: none; color: #4a5568; border-radius: 0; padding: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
+#tabs button[aria-current="page"] { color: #1f3a68; border-bottom-color: #2b6cb0; font-weight: 600; }
+#app-msg { margin: 0 28px; min-height: 0; }
+#app-msg.ok, #app-msg.err { margin-top: 18px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.secondary { background: #4a5568; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #2b6cb0; outline-offset: 2px; }
+.row { flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
+.row h2 { margin: 0 auto 0 0; }
+.check { flex-direction: row; align-items: center; margin: 0; gap: 6px; }
+.hint, .empty { font-size: 13px; color: #4a5568; }
+.scroll { overflow-x: auto; }
+.grid-form { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 14px; }
+table.week { min-width: 720px; }
+th.slot { width: 56px; }
+table.list { table-layout: auto; }
+table.list th, table.list td { height: auto; font-size: 14px; padding: 8px 10px; text-align: left; vertical-align: middle; }
+table.list input, table.list select { width: 100%; min-width: 110px; }
+table.list td:last-child button { margin: 2px 0; }
+.lesson { overflow-wrap: anywhere; }
+.lesson.cancelled, .legend .cancelled { background: #edf2f7; border: 1px solid #a0aec0; }
+.lesson.cancelled { color: #4a5568; text-decoration: line-through; }
+.actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.slot-btn { width: 100%; height: 44px; padding: 4px; background: #f7fafc; color: #4a5568; font-size: 12px; }
+.slot-btn[aria-pressed="true"] { background: #c6f6d5; color: #22543d; font-weight: 600; }
+#notifications { list-style: none; margin: 0; padding: 0; }
+#notifications li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+#notifications li.unread { font-weight: 600; background: #ebf8ff; }
+@media (max-width: 700px) {
+  header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 16px; }
+  header h1 { font-size: 17px; }
+  .card { margin: 12px 10px; padding: 14px; }
+  .narrow { margin: 24px auto; width: calc(100% - 20px); }
+  #tabs { padding: 0 8px; }
+  #app-msg { margin: 0 10px; }
+  input, select { font-size: 16px; }
+}
+.teacher { flex-direction: row; align-items: flex-start; gap: 8px; margin: 4px 0; color: inherit; cursor: pointer; }
+table.list .teacher input { width: auto; min-width: 0; margin-top: 2px; }
+.teacher input { flex: none; }
+/* Утсан дээр хичээл бүр босоо карт болж, товч нь дэлгэцэд багтана */
+@media (max-width: 700px) {
+  #electives tr:first-child { display: none; }
+  #electives tr { display: block; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; padding: 6px; }
+  #electives td { display: block; border: 0; padding: 4px 6px; }
+  #electives td:first-child { font-weight: 600; }
+  #electives td:empty { display: none; }
+  #electives button { padding: 9px 14px; font-size: 14px; }
+}

@@ -22,6 +22,7 @@ class User(Base):
     full_name = Column(String(100), nullable=True)
     hashed_password = Column(String(200), nullable=False)  # US-14: pbkdf2-sha256 + salt
     role = Column(String(20), nullable=False)
+    class_name = Column(String(10), nullable=True)  # зөвхөн сурагчид: 11А г.м.
     created_at = Column(DateTime(timezone=True), default=_now, nullable=False)
     __table_args__ = (
         CheckConstraint("role IN ('admin','manager','teacher','student')", name="ck_users_role"),
@@ -66,6 +67,7 @@ class Schedule(Base):
     room_id = Column(Integer, ForeignKey("rooms.id"), nullable=False)
     day_of_week = Column(String(10), nullable=False)
     time_slot = Column(Integer, nullable=False)
+    class_name = Column(String(10), nullable=True)  # аль ангид зориулсан; NULL = бүх анги
     # US-11, US-16: draft → published (менежер батална); DELETE → cancelled (зөөлөн устгал)
     status = Column(String(20), nullable=False, default="draft", server_default="draft")
     created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
@@ -97,6 +99,7 @@ class StudentSelection(Base):
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     subject_id = Column(Integer, ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False)
+    teacher_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)  # сонгосон багш
     created_at = Column(DateTime(timezone=True), default=_now, nullable=False)
     __table_args__ = (UniqueConstraint("student_id", "subject_id", name="uq_selection"),)
 

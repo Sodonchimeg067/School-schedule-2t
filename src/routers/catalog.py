@@ -20,12 +20,12 @@ def _crud_router(prefix, tag, model, create_schema, update_schema, out_schema, l
             raise HTTPException(status_code=404, detail=f"{label} олдсонгүй.")
         return obj
 
-    def _commit(db):
+    def _commit(db, conflict=f"Ийм нэртэй {label.lower()} аль хэдийн байна."):
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
-            raise HTTPException(status_code=409, detail=f"Ийм нэртэй {label.lower()} аль хэдийн байна.")
+            raise HTTPException(status_code=409, detail=conflict)
 
     @r.get("", response_model=list[out_schema], summary=f"{label} жагсаалт")
     def list_items(db: Session = Depends(get_db), _=Depends(get_current_user)):
@@ -63,7 +63,7 @@ def _crud_router(prefix, tag, model, create_schema, update_schema, out_schema, l
         if used:
             raise HTTPException(status_code=409, detail=f"{label} {used} идэвхтэй хуваарьт ашиглагдаж байгаа тул устгах боломжгүй.")
         db.delete(obj)
-        _commit(db)
+        _commit(db, f"{label} цуцлагдсан хуваарийн түүхэнд бүртгэлтэй тул устгах боломжгүй.")
         return Response(status_code=204)
 
     return r

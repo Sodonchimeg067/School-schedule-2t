@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from src.database import get_db
 from src.models import Notification, StudentSelection, User
-from src.schemas import NotificationOut, SelectionCreate, SelectionOut
+from src.schemas import ElectiveOut, NotificationOut, SelectionCreate, SelectionOut, SelectionUpdate
 from src.security import get_current_user, require_roles
 from src.services import selection_service
 
@@ -18,10 +18,22 @@ def my_selections(db: Session = Depends(get_db), user: User = Depends(student_on
     return db.query(StudentSelection).filter_by(student_id=user.id).all()
 
 
+@selections_router.get("/subjects", response_model=list[ElectiveOut],
+                       summary="US-07/US-10: Сонгож болох хичээл, багш нар, суудлын дүүргэлт")
+def electives(db: Session = Depends(get_db), user: User = Depends(student_only)):
+    return selection_service.list_electives(db, user)
+
+
 @selections_router.post("", response_model=SelectionOut, status_code=201,
-                        summary="US-07/US-10: Сонгон хичээл сонгох (суудлын хязгаар шалгана)")
+                        summary="US-07/US-10: Сонгон хичээл, багшаа сонгох (суудлын хязгаар шалгана)")
 def select(data: SelectionCreate, db: Session = Depends(get_db), user: User = Depends(student_only)):
-    return selection_service.select_subject(db, user.id, data.subject_id)
+    return selection_service.select_subject(db, user, data.subject_id, data.teacher_id)
+
+
+@selections_router.patch("/{subject_id}", response_model=SelectionOut, summary="Сонгосон хичээлийн багшаа солих")
+def change_teacher(subject_id: int, data: SelectionUpdate, db: Session = Depends(get_db),
+                   user: User = Depends(student_only)):
+    return selection_service.change_teacher(db, user, subject_id, data.teacher_id)
 
 
 @selections_router.delete("/{subject_id}", status_code=204, summary="US-07: Сонголтоо цуцлах")

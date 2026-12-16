@@ -1,4 +1,6 @@
 """Бизнесийн дүрмүүд: US-03, US-05, US-01, US-09, US-11, US-16, US-07, US-10, US-14, US-15."""
+import pytest
+
 VALID = {"teacher_id": 3, "subject_id": 1, "room_id": 1, "day_of_week": "Даваа", "time_slot": 1}
 
 
@@ -7,30 +9,30 @@ def create(client, headers, **over):
 
 
 # ---------- US-14: бүртгэл, нэвтрэлт ----------
-def test_register_student_and_login(client):
-    r = client.post("/api/auth/register", json={"username": "bold", "password": "pass123"})
+def test_register_student_and_login(client, auth):
+    r = client.post("/api/auth/register", json={"username": "bold", "password": "pass123"}, headers=auth("admin"))
     assert r.status_code == 201 and r.json()["role"] == "student"
     assert "password" not in r.text and "hashed" not in r.text
     r = client.post("/api/auth/login", json={"username": "bold", "password": "pass123"})
     assert r.status_code == 200 and r.json()["token_type"] == "bearer"
 
 
-def test_register_duplicate_username_409(client):
+def test_register_duplicate_username_409(client, auth):
     body = {"username": "bold", "password": "pass123"}
-    client.post("/api/auth/register", json=body)
-    assert client.post("/api/auth/register", json=body).status_code == 409
+    client.post("/api/auth/register", json=body, headers=auth("admin"))
+    assert client.post("/api/auth/register", json=body, headers=auth("admin")).status_code == 409
 
 
-def test_register_short_password_400(client):
-    assert client.post("/api/auth/register", json={"username": "bold", "password": "12"}).status_code == 400
+def test_register_short_password_400(client, auth):
+    assert client.post("/api/auth/register", json={"username": "bold", "password": "12"}, headers=auth("admin")).status_code == 400
 
 
-def test_password_is_hashed_with_salt(client, db_session):
+def test_password_is_hashed_with_salt(client, auth, db_session):
     from src.models import User
     for name in ("anu", "tulga"):
-        client.post("/api/auth/register", json={"username": name, "password": "samepass"})
+        client.post("/api/auth/register", json={"username": name, "password": "samepass"}, headers=auth("admin"))
     db = db_session()
-    h1, h2 = [u.hashed_password for u in db.query(User).order_by(User.id)]
+    h1, h2 = [u.hashed_password for u in db.query(User).filter(User.username.in_(["anu", "tulga"]))]
     assert h1.startswith("pbkdf2$") and h1 != h2 and "samepass" not in h1
 
 
@@ -39,10 +41,12 @@ def test_wrong_password_401(client, seed):
     assert r.status_code == 401
 
 
-def test_only_admin_can_register_teacher(client, auth):
-    body = {"username": "newteacher", "password": "pass1234", "role": "teacher"}
-    assert client.post("/api/auth/register", json=body).status_code == 403
-    assert client.post("/api/auth/register", json=body, headers=auth("manager")).status_code == 403
+@pytest.mark.parametrize("role", ["student", "teacher"])
+def test_only_admin_can_register(client, auth, role):
+    body = {"username": "newuser", "password": "pass1234", "role": role}
+    assert client.post("/api/auth/register", json=body).status_code == 401  # өөрөө бүртгүүлэх боломжгүй
+    for who in ("manager", "t1", "s1"):
+        assert client.post("/api/auth/register", json=body, headers=auth(who)).status_code == 403
     assert client.post("/api/auth/register", json=body, headers=auth("admin")).status_code == 201
 
 
@@ -161,26 +165,35 @@ def test_teacher_sees_own_schedule(client, auth):
 
 
 # ---------- US-07 / US-10: сурагчийн сонголт ----------
+def offer(client, auth, **over):
+    """Нийтлэгдсэн хуваарь үүсгэнэ — сурагч зөвхөн үүнээс багшаа сонгоно."""
+    r = create(client, auth("manager"), **over)
+    assert r.status_code == 201, r.text
+    client.post(f"/api/schedules/{r.json()['id']}/publish", headers=auth("manager"))
+
+
 def test_select_subject_and_seat_limit(client, auth):
-    assert client.post("/api/selections", json={"subject_id": 2}, headers=auth("s1")).status_code == 201
-    assert client.post("/api/selections", json={"subject_id": 2}, headers=auth("s1")).status_code == 409  # давхар
-    assert client.post("/api/selections", json={"subject_id": 2}, headers=auth("s2")).status_code == 201
-    client.post("/api/auth/register", json={"username": "student3", "password": "pass1234"})
+    offer(client, auth, subject_id=2)
+    assert client.post("/api/selections", json={"subject_id": 2, "teacher_id": 3}, headers=auth("s1")).status_code == 201
+    assert client.post("/api/selections", json={"subject_id": 2, "teacher_id": 3}, headers=auth("s1")).status_code == 409  # давхар
+    assert client.post("/api/selections", json={"subject_id": 2, "teacher_id": 3}, headers=auth("s2")).status_code == 201
+    client.post("/api/auth/register", json={"username": "student3", "password": "pass1234"}, headers=auth("admin"))
     h3 = {"Authorization": "Bearer " + client.post("/api/auth/login", json={"username": "student3", "password": "pass1234"}).json()["access_token"]}
-    r = client.post("/api/selections", json={"subject_id": 2}, headers=h3)
+    r = client.post("/api/selections", json={"subject_id": 2, "teacher_id": 3}, headers=h3)
     assert r.status_code == 409 and "US-10" in r.json()["detail"]
 
 
 def test_select_unknown_subject_404_and_cancel(client, auth):
+    offer(client, auth)
     h = auth("s1")
-    assert client.post("/api/selections", json={"subject_id": 999}, headers=h).status_code == 404
-    client.post("/api/selections", json={"subject_id": 1}, headers=h)
+    assert client.post("/api/selections", json={"subject_id": 999, "teacher_id": 3}, headers=h).status_code == 404
+    client.post("/api/selections", json={"subject_id": 1, "teacher_id": 3}, headers=h)
     assert client.delete("/api/selections/1", headers=h).status_code == 204
     assert client.delete("/api/selections/1", headers=h).status_code == 404
 
 
 def test_only_students_select(client, auth):
-    assert client.post("/api/selections", json={"subject_id": 1}, headers=auth("t1")).status_code == 403
+    assert client.post("/api/selections", json={"subject_id": 1, "teacher_id": 3}, headers=auth("t1")).status_code == 403
 
 
 def test_cors_allows_frontend_origin(client):

@@ -15,5 +15,6 @@ ALLOWED_ORIGINS = [
 MAX_TEACHER_WEEKLY_LESSONS = int(os.getenv("MAX_TEACHER_WEEKLY_LESSONS", "20"))  # US-09
 DAYS = ["Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан"]
 SLOTS_PER_DAY = 8
+CLASSES = [c.strip() for c in os.getenv("CLASSES", "10А,10Б,11А,11Б,12А,12Б").split(",") if c.strip()]
 ROLES = ["admin", "manager", "teacher", "student"]
 SCHEDULE_STATUSES = ["draft", "published", "cancelled"]
